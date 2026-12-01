@@ -1,0 +1,17 @@
+// Computer.hdl - the full Hack computer (Nand to Tetris, Project 5)
+// Roll-number K = 69
+//
+// ROM32K holds the program, CPU executes it, Memory holds data + screen + keyboard.
+// Set reset=1 for one cycle to start the program from address 0.
+
+CHIP Computer {
+    IN  reset;
+
+    PARTS:
+    ROM32K(address=pc, out=instruction);
+
+    CPU(inM=memOut, instruction=instruction, reset=reset,
+        outM=outM, writeM=writeM, addressM=addressM, pc=pc);
+
+    Memory(in=outM, load=writeM, address=addressM, out=memOut);
+}

@@ -1,0 +1,30 @@
+// Memory.hdl - Hack data memory (Nand to Tetris, Project 5)
+// Roll-number K = 69
+//
+// Address map (15-bit address):
+//   0     .. 16383  (0x0000-0x3FFF)  RAM16K
+//   16384 .. 24575  (0x4000-0x5FFF)  Screen (8K)
+//   24576           (0x6000)         Keyboard
+//
+// address[14] = 0 -> RAM
+// address[14] = 1, address[13] = 0 -> Screen
+// address[14] = 1, address[13] = 1 -> Keyboard
+
+CHIP Memory {
+    IN  in[16], load, address[15];
+    OUT out[16];
+
+    PARTS:
+    // Route 'load' to RAM or to the upper half (Screen/Keyboard)
+    DMux(in=load, sel=address[14], a=loadRam, b=loadUpper);
+    // Inside upper half, only Screen can be written (keyboard is read-only)
+    DMux(in=loadUpper, sel=address[13], a=loadScreen, b=loadKbd);
+
+    RAM16K(in=in, load=loadRam, address=address[0..13], out=ramOut);
+    Screen(in=in, load=loadScreen, address=address[0..12], out=screenOut);
+    Keyboard(out=kbdOut);
+
+    // Pick the correct output
+    Mux16(a=screenOut, b=kbdOut, sel=address[13], out=upperOut);
+    Mux16(a=ramOut, b=upperOut, sel=address[14], out=out);
+}

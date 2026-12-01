@@ -1,0 +1,58 @@
+// CPU.hdl - Hack CPU (Nand to Tetris, Project 5)
+// Roll-number K = 69
+//
+// Instruction format:
+//   A-instruction: 0vvv vvvv vvvv vvvv          (bit 15 = 0)
+//   C-instruction: 111a cccc ccdd djjj          (bit 15 = 1)
+//     a      = instruction[12]  (0: use A, 1: use M)
+//     c1..c6 = instruction[11..6] -> ALU zx nx zy ny f no
+//     d1 d2 d3 = instruction[5], [4], [3] -> dest A, D, M
+//     j1 j2 j3 = instruction[2], [1], [0] -> jump if out<0, =0, >0
+
+CHIP CPU {
+    IN  inM[16],          // Value of M (RAM[A]) coming from data memory
+        instruction[16],  // Current instruction from ROM
+        reset;            // 1 = restart program
+    OUT outM[16],         // Value to write to M
+        writeM,           // 1 = write outM to RAM[addressM]
+        addressM[15],     // Address in data memory
+        pc[15];           // Address of next instruction
+
+    PARTS:
+    // ---------- Decode ----------
+    Not(in=instruction[15], out=isA);          // 1 for A-instruction
+
+    // ---------- A register ----------
+    // A gets the instruction itself (A-instr) or the ALU output (C-instr, dest has A)
+    Mux16(a=instruction, b=aluOut, sel=instruction[15], out=aIn);
+    Or(a=isA, b=instruction[5], out=loadA);    // load for A-instr, or d1 in C-instr
+    ARegister(in=aIn, load=loadA, out=aOut, out[0..14]=addressM);
+
+    // ---------- D register ----------
+    And(a=instruction[15], b=instruction[4], out=loadD);   // only C-instr with d2
+    DRegister(in=aluOut, load=loadD, out=dOut);
+
+    // ---------- ALU ----------
+    Mux16(a=aOut, b=inM, sel=instruction[12], out=aOrM);   // 'a' bit picks A or M
+    ALU(x=dOut, y=aOrM,
+        zx=instruction[11], nx=instruction[10],
+        zy=instruction[9],  ny=instruction[8],
+        f=instruction[7],   no=instruction[6],
+        out=aluOut, out=outM, zr=zr, ng=ng);
+
+    // ---------- Write to memory ----------
+    And(a=instruction[15], b=instruction[3], out=writeM);  // C-instr with d3
+
+    // ---------- Jump logic ----------
+    Or(a=zr, b=ng, out=zrOrNg);
+    Not(in=zrOrNg, out=ps);                    // out > 0
+    And(a=instruction[2], b=ng, out=jLT);      // j1 and out<0
+    And(a=instruction[1], b=zr, out=jEQ);      // j2 and out=0
+    And(a=instruction[0], b=ps, out=jGT);      // j3 and out>0
+    Or(a=jLT, b=jEQ, out=jLE);
+    Or(a=jLE, b=jGT, out=jumpCond);
+    And(a=jumpCond, b=instruction[15], out=loadPC);        // jump only for C-instr
+
+    // ---------- Program counter ----------
+    PC(in=aOut, load=loadPC, inc=true, reset=reset, out[0..14]=pc);
+}
